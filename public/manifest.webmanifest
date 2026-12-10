@@ -1,0 +1,34 @@
+{
+  "name": "Lienzo Botánico · floristería de píxeles",
+  "short_name": "Lienzo Botánico",
+  "description": "Una floristería virtual 3D de píxeles. Elige flores, arma un ramo y envía una tarjeta que no se marchita.",
+  "lang": "es",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#050d09",
+  "theme_color": "#07120e",
+  "categories": ["lifestyle", "shopping", "entertainment"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
