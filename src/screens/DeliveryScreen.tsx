@@ -3,6 +3,8 @@ import { Brand } from '../components/Brand';
 import { Modal } from '../components/Modal';
 import { SceneError, StageLoader } from '../components/SceneStage';
 import type { ToastTone } from '../components/Toasts';
+import { getArrangement } from '../data/arrangements';
+import { prepareSong } from '../data/music';
 import { getRibbon, getWrap } from '../data/palettes';
 import { useDelayedReady } from '../hooks/useDelayedReady';
 import { DeliveryScene } from '../scenes/DeliveryScene';
@@ -63,12 +65,18 @@ export function DeliveryScreen({ bouquet, isShared, onRestart, onEdit, notify }:
   const [downloading, setDownloading] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [loadingSong, setLoadingSong] = useState(false);
+  const [songError, setSongError] = useState('');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const shareUrl = useMemo(() => buildShareUrl(bouquet), [bouquet]);
   const dedication = bouquet.dedication;
   const to = dedication.to.trim() || 'alguien especial';
   const wrap = getWrap(bouquet.wrap);
   const ribbon = getRibbon(bouquet.ribbon);
+  const arrangement = getArrangement(bouquet.arrangement);
+  const song = bouquet.song ?? null;
   const shareText = `${isShared ? 'Me han regalado' : 'He creado'} un ramo en Lienzo Botánico para ${to}.`;
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`;
 
@@ -99,6 +107,58 @@ export function DeliveryScreen({ bouquet, isShared, onRestart, onEdit, notify }:
     const timer = window.setTimeout(() => setCopied(false), 2600);
     return () => window.clearTimeout(timer);
   }, [copied]);
+
+  useEffect(() => {
+    return () => {
+      audioRef.current?.pause();
+      audioRef.current = null;
+    };
+  }, []);
+
+  const toggleSong = async () => {
+    if (!song || loadingSong) return;
+    setSongError('');
+    try {
+      let audio = audioRef.current;
+      if (!audio) {
+        audio = new Audio();
+        audio.preload = 'none';
+        audio.addEventListener('ended', () => {
+          setPlaying(false);
+          audio!.currentTime = 0;
+        });
+        audio.addEventListener('error', () => {
+          setPlaying(false);
+          setSongError('La canción no se pudo reproducir en este dispositivo.');
+        });
+        audioRef.current = audio;
+      }
+      if (playing) {
+        audio.pause();
+        setPlaying(false);
+        return;
+      }
+      setLoadingSong(true);
+      if (!audio.src || audio.dataset.songId !== song.id || audio.error) {
+        const url = await prepareSong(song);
+        if (!url) throw new Error('sin audio');
+        audio.src = url;
+        audio.dataset.songId = song.id;
+      }
+      await audio.play();
+      setPlaying(true);
+    } catch (cause) {
+      console.error(cause);
+      setPlaying(false);
+      setSongError(
+        song.provider === 'neptune'
+          ? 'Esta canción vive en tu Neptune local. Inicia el servidor para escucharla aquí.'
+          : 'No pudimos reproducir la canción. Prueba a abrir el enlace en otro navegador.',
+      );
+    } finally {
+      setLoadingSong(false);
+    }
+  };
 
   const copyLink = async () => {
     try {
@@ -183,9 +243,39 @@ export function DeliveryScreen({ bouquet, isShared, onRestart, onEdit, notify }:
           {dedication.from && <p className="delivery__card-from">— {dedication.from}</p>}
           <footer className="delivery__card-foot">
             <span>{bouquet.flowers.length} tallos</span>
+            <span>{arrangement.short.toLowerCase()}</span>
             <span>papel {wrap.name.toLowerCase()}</span>
             <span>lazo {ribbon.name.toLowerCase()}</span>
           </footer>
+          {song && (
+            <div className="delivery__song">
+              <button
+                type="button"
+                className={`delivery__song-toggle ${playing ? 'is-playing' : ''}`}
+                onClick={toggleSong}
+                disabled={loadingSong}
+                aria-label={loadingSong ? 'Preparando la canción' : playing ? 'Pausar la canción' : `Reproducir ${song.title}`}
+                aria-pressed={playing}
+              >
+                <span aria-hidden="true">{loadingSong ? '…' : playing ? '❚❚' : '▶'}</span>
+              </button>
+              <div className="delivery__song-meta">
+                <span>Banda sonora</span>
+                <strong>{song.title}</strong>
+                <small>{song.artist || 'Artista desconocido'}</small>
+              </div>
+              {song.artwork && (
+                <img
+                  className="delivery__song-art"
+                  src={song.artwork}
+                  alt=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                />
+              )}
+            </div>
+          )}
+          {songError && <p className="delivery__song-error">{songError}</p>}
         </article>
 
         <p className="delivery__hint">

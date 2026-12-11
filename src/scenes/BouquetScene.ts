@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createBouquet, type BouquetHandle } from '../models/bouquet';
-import type { BouquetConfig } from '../types';
+import type { ArrangementId, BouquetConfig } from '../types';
+import { disposeObject } from '../models/voxel';
 import { createContactShadow, makeGlowTexture, makeWoodTexture } from '../models/props';
 import { easeOutCubic, createMotes, createRenderer, disposeScene, resizeRenderer, IS_COARSE } from './shared';
 
@@ -41,10 +42,13 @@ export class BouquetScene {
   private onPointerUp: (event: PointerEvent) => void;
   private onWheel: (event: WheelEvent) => void;
   private options: BouquetSceneOptions;
+  private config: BouquetConfig;
+  private revealStart = 0;
 
   constructor(container: HTMLElement, config: BouquetConfig, options: BouquetSceneOptions = {}) {
     this.container = container;
     this.options = options;
+    this.config = { ...config };
     this.scene.background = new THREE.Color('#07120e');
     this.scene.fog = new THREE.Fog('#07120e', 4.2, 9);
     this.renderer = createRenderer(container, { shadows: !IS_COARSE });
@@ -61,6 +65,7 @@ export class BouquetScene {
       voxelScale: 0.0175,
       animate: true,
       castShadow: !IS_COARSE,
+      arrangement: config.arrangement,
     });
     this.bouquetGroup.add(this.bouquet.group);
     this.bouquetGroup.position.set(0, 0.06, 0);
@@ -314,6 +319,27 @@ export class BouquetScene {
     this.sparkle();
   }
 
+  setArrangement(id: ArrangementId): void {
+    if (id === this.config.arrangement) return;
+    this.config = { ...this.config, arrangement: id };
+    this.bouquetGroup.remove(this.bouquet.group);
+    disposeObject(this.bouquet.group);
+    this.bouquet = createBouquet(this.config.flowers, this.config.wrap, this.config.ribbon, {
+      voxelScale: 0.0175,
+      animate: true,
+      castShadow: !IS_COARSE,
+      arrangement: id,
+    });
+    this.bouquetGroup.add(this.bouquet.group);
+    for (const flower of this.bouquet.flowerGroups) flower.scale.setScalar(0.001);
+    this.bouquet.wrapGroup.scale.setScalar(0.001);
+    this.bouquet.ribbonGroup.scale.setScalar(0.001);
+    this.revealStart = this.elapsed;
+    this.spin = -0.18;
+    this.spinVelocity = 0;
+    this.sparkle();
+  }
+
   private sparkle(): void {
     const count = 22;
     const positions = new Float32Array(count * 3);
@@ -379,8 +405,9 @@ export class BouquetScene {
     this.bouquet.update(elapsed);
 
     // unveil
+    const reveal = elapsed - this.revealStart;
     this.bouquet.flowerGroups.forEach((flower, index) => {
-      const p = easeOutCubic((elapsed - 0.1 - index * 0.03) / 0.55);
+      const p = easeOutCubic((reveal - 0.1 - index * 0.03) / 0.55);
       flower.scale.setScalar(Math.max(0.001, p));
     });
     const wrapTarget = commonScale(this.bouquet.wrapGroup.scale.x, 1, dt);

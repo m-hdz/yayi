@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { DEFAULT_ARRANGEMENT } from '../data/arrangements';
 import { getRibbon, getWrap, type RibbonOption, type WrapOption } from '../data/palettes';
-import type { FlowerItem } from '../types';
+import type { ArrangementId, FlowerItem } from '../types';
 import { mix, seedRandom, shade } from '../utils/colors';
 import { addLeafVoxels, createFlowerGroup } from './flowers';
 import { VoxelSet, buildVoxelMesh, type Voxel } from './voxel';
@@ -19,8 +20,95 @@ interface Placement {
   baseTiltZ: number;
 }
 
-function computePlacements(flowers: FlowerItem[]): Placement[] {
-  const rand = seedRandom('lienzo-composicion-v4');
+interface WrapForm {
+  bottom: number;
+  top: number;
+  topRadius: number;
+  flare: number;
+  tissueLift: number;
+  wobble: number;
+  ribbonY: number;
+  ribbonRadius: number;
+  ribbonZ: number;
+}
+
+interface FoliageForm {
+  count: number;
+  reachMin: number;
+  reachMax: number;
+  yBase: number;
+  ySpan: number;
+  zBack: number;
+}
+
+function wrapForm(arrangement: ArrangementId): WrapForm {
+  switch (arrangement) {
+    case 'vertical':
+      return {
+        bottom: -24,
+        top: 6,
+        topRadius: 5.4,
+        flare: 3.1,
+        tissueLift: 4,
+        wobble: 0.16,
+        ribbonY: -1.6,
+        ribbonRadius: 6.3,
+        ribbonZ: 7.2,
+      };
+    case 'salvaje':
+      return {
+        bottom: -16,
+        top: 3,
+        topRadius: 6.3,
+        flare: 4.8,
+        tissueLift: 5,
+        wobble: 0.6,
+        ribbonY: -3.2,
+        ribbonRadius: 9,
+        ribbonZ: 9.9,
+      };
+    case 'jardin':
+      return {
+        bottom: -13,
+        top: 1,
+        topRadius: 8.4,
+        flare: 5.8,
+        tissueLift: 4,
+        wobble: 0.28,
+        ribbonY: -2.4,
+        ribbonRadius: 10.3,
+        ribbonZ: 11,
+      };
+    default:
+      return {
+        bottom: -17,
+        top: 1,
+        topRadius: 7,
+        flare: 4.2,
+        tissueLift: 5,
+        wobble: 0.2,
+        ribbonY: -4,
+        ribbonRadius: 9.25,
+        ribbonZ: 9.75,
+      };
+  }
+}
+
+function foliageForm(arrangement: ArrangementId): FoliageForm {
+  switch (arrangement) {
+    case 'vertical':
+      return { count: 8, reachMin: 5.5, reachMax: 11, yBase: 22, ySpan: 16, zBack: 1.8 };
+    case 'salvaje':
+      return { count: 9, reachMin: 12, reachMax: 19, yBase: 14, ySpan: 22, zBack: 3.2 };
+    case 'jardin':
+      return { count: 8, reachMin: 9, reachMax: 15, yBase: 14, ySpan: 9, zBack: 2.6 };
+    default:
+      return { count: 7, reachMin: 9.5, reachMax: 14.1, yBase: 17, ySpan: 2.6, zBack: 2.6 };
+  }
+}
+
+function computePlacements(flowers: FlowerItem[], arrangement: ArrangementId): Placement[] {
+  const rand = seedRandom(`lienzo-composicion-${arrangement}-v6`);
   const ordered = [...flowers];
   // Shuffle deterministically: the arrangement should mix species instead of
   // stacking every big bloom on the same side.
@@ -30,26 +118,67 @@ function computePlacements(flowers: FlowerItem[]): Placement[] {
   }
   const n = ordered.length;
   if (!n) return [];
-  // Round hand-tied posy: bloom centres lie on the upper part of a dome and
-  // each head looks outwards, so the bunch keeps its volume while it turns.
-  const cone = THREE.MathUtils.clamp(7.4 + Math.sqrt(n) * 2.35, 9, 19);
+
   return ordered.map((item, index) => {
-    const t = n === 1 ? 0.5 : (index + 0.5) / n;
-    const polar = n === 1 ? 0.52 : Math.acos(THREE.MathUtils.clamp(1 - 1.25 * t, -1, 1));
-    const azimuth = index * 2.399963 + 0.55;
-    const sin = Math.sin(polar);
-    const sx = sin * Math.cos(azimuth);
-    const sy = Math.cos(polar);
-    const sz = sin * Math.sin(azimuth);
     const isTall = item.species === 'lavanda';
-    const x = n === 1 ? 0 : sx * cone;
-    const y =
-      22 + sy * cone * 0.82 + (isTall ? 4.4 : 0) + (item.species === 'girasol' ? 0.4 : 0) + (rand() - 0.5) * 1.5;
-    const z = n === 1 ? 0.4 : sz * cone * 0.7 + 0.9 + (rand() - 0.5) * 1.2;
+    let x = 0;
+    let y = 0;
+    let z = 0.4;
+    let normal: THREE.Vector3;
+    let tiltX = (rand() - 0.5) * 0.02;
+    let tiltZ = 0;
+
+    if (arrangement === 'vertical') {
+      // A tall, narrow column: flowers climb in a spiral instead of forming a dome.
+      const t = n === 1 ? 0.5 : index / (n - 1);
+      const angle = index * 2.399963 + 0.7;
+      const radius = n === 1 ? 0 : (1.7 + (1 - t) * 3.1) * (0.78 + rand() * 0.22);
+      x = Math.cos(angle) * radius;
+      y = 17 + t * 22 + (isTall ? 2.4 : 0) + (item.species === 'girasol' ? 1.2 : 0) + (rand() - 0.5) * 1.6;
+      z = 0.5 + Math.sin(angle) * radius * 0.55 + rand() * 0.9;
+      normal = new THREE.Vector3(x * 0.03, 0.12 + t * 0.12, 1);
+      tiltX = (rand() - 0.5) * 0.1;
+      tiltZ = -x * 0.016;
+    } else if (arrangement === 'salvaje') {
+      // Asymmetric, generous, a little unruly: different heights and leanings.
+      const angle = index * 2.399963 + 0.35;
+      const radius = 3 + Math.sqrt(n) * 1.9 + rand() * 3.5;
+      x = Math.cos(angle) * radius + (rand() - 0.5) * 4.5;
+      y = 14 + rand() * 21 + Math.sin(index * 1.9) * 3.2 + (isTall ? 5 : 0);
+      z = 0.4 + Math.sin(angle) * radius * 0.45 + rand() * 2.2;
+      normal = new THREE.Vector3(x * 0.035, 0.2 + rand() * 0.1, 1);
+      tiltX = (rand() - 0.5) * 0.22;
+      tiltZ = -x * 0.028 + (rand() - 0.5) * 0.1;
+    } else if (arrangement === 'jardin') {
+      // A low, wide garden arrangement that spreads over the table.
+      const t = (index + 0.5) / n;
+      const angle = index * 2.399963 + 0.9;
+      const radius = Math.sqrt(t) * (10.5 + rand() * 2.6);
+      x = Math.cos(angle) * radius * 1.18;
+      y = 19 + Math.sin(angle) * 2.2 + (rand() - 0.3) * 3 + (isTall ? 1.4 : 0);
+      z = Math.sin(angle) * radius * 0.38 + 0.9 + rand() * 1.5;
+      normal = new THREE.Vector3(x * 0.018, 0.34 + rand() * 0.06, 0.96);
+      tiltX = -0.05 + (rand() - 0.5) * 0.06;
+      tiltZ = -x * 0.01;
+    } else {
+      // Round hand-tied posy: bloom centres lie on the upper part of a dome and
+      // each head looks outwards, keeping its volume.
+      const t = n === 1 ? 0.5 : (index + 0.5) / n;
+      const polar = n === 1 ? 0.52 : Math.acos(THREE.MathUtils.clamp(1 - 1.25 * t, -1, 1));
+      const azimuth = index * 2.399963 + 0.55;
+      const sin = Math.sin(polar);
+      const cos = Math.cos(polar);
+      const cone = THREE.MathUtils.clamp(7.4 + Math.sqrt(n) * 2.35, 9, 19);
+      x = n === 1 ? 0 : sin * Math.cos(azimuth) * cone;
+      y =
+        22 + cos * cone * 0.82 + (isTall ? 4.4 : 0) + (item.species === 'girasol' ? 0.4 : 0) + (rand() - 0.5) * 1.5;
+      z = n === 1 ? 0.4 : sin * Math.sin(azimuth) * cone * 0.7 + 0.9 + (rand() - 0.5) * 1.2;
+      normal = new THREE.Vector3(sin * Math.cos(azimuth) * 0.42, cos * 0.45 + 0.08, sin * Math.sin(azimuth) * 0.42 + 1);
+      tiltX = (rand() - 0.5) * 0.02;
+      tiltZ = (x / Math.max(1, cone)) * 0.03;
+    }
+
     const position = new THREE.Vector3(x, y, z);
-    // Positions describe a dome, but the faces still lean towards the viewer
-    // so the bouquet reads as flowers rather than a ball of petals.
-    const normal = new THREE.Vector3(sx * 0.42, sy * 0.45 + 0.08, sz * 0.42 + 1);
     if (n === 1) normal.set(0, 0.12, 1);
     normal.normalize();
     const quaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
@@ -60,24 +189,26 @@ function computePlacements(flowers: FlowerItem[]): Placement[] {
       position,
       quaternion,
       phase: rand() * Math.PI * 2,
-      baseTiltX: (rand() - 0.5) * 0.02,
-      baseTiltZ: (x / Math.max(1, cone)) * 0.03,
+      baseTiltX: tiltX,
+      baseTiltZ: tiltZ,
     };
   });
 }
 
 /** Rounded eucalyptus + long leaves that give the bouquet volume. */
-function buildFoliage(flowers: FlowerItem[]): Voxel[] {
+function buildFoliage(flowers: FlowerItem[], arrangement: ArrangementId): Voxel[] {
   const v = new VoxelSet();
-  const rand = seedRandom(`foliage-${flowers.length}-${flowers.map((f) => f.species).join('')}`);
-  const count = 7;
+  const rand = seedRandom(`foliage-${arrangement}-${flowers.length}-${flowers.map((f) => f.species).join('')}`);
+  const form = foliageForm(arrangement);
+  const wrap = wrapForm(arrangement);
+  const count = form.count;
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2 + rand() * 0.4;
-    const reach = 9.5 + rand() * 4.6;
+    const reach = form.reachMin + rand() * (form.reachMax - form.reachMin);
     const end: [number, number, number] = [
       Math.cos(angle) * reach,
-      17 + Math.sin(angle) * reach * 0.5 + rand() * 2.6,
-      -2.6 - rand() * 2.8,
+      form.yBase + rand() * form.ySpan + Math.sin(angle) * reach * 0.28,
+      -form.zBack - rand() * 1.8,
     ];
     const mid: [number, number, number] = [end[0] * 0.32, 8.5 + rand() * 3.5, end[2] * 0.3];
     const color = LEAVES[Math.floor(rand() * LEAVES.length)];
@@ -106,12 +237,14 @@ function buildFoliage(flowers: FlowerItem[]): Voxel[] {
   }
 
   // Stems visible below the paper wrapping
+  const stemTop = Math.max(-12, wrap.bottom + 4);
+  const stemBottom = wrap.bottom - 7 - rand() * 6;
   for (let i = 0; i < 9; i++) {
     const a = rand() * Math.PI * 2;
     const r = 1 + rand() * 3;
     const sx = Math.cos(a) * r;
     const sz = Math.sin(a) * r;
-    v.line(sx, -12, sz, sx + (rand() - 0.5) * 3, -27, sz + (rand() - 0.5) * 2, i % 2 ? '#547645' : '#658852', {
+    v.line(sx, stemTop, sz, sx + (rand() - 0.5) * 3, stemBottom, sz + (rand() - 0.5) * 2, i % 2 ? '#547645' : '#658852', {
       width: 1,
       depth: 1,
     });
@@ -119,18 +252,20 @@ function buildFoliage(flowers: FlowerItem[]): Voxel[] {
   return v.voxels;
 }
 
-function buildWrapVoxels(wrap: WrapOption): Voxel[] {
+function buildWrapVoxels(wrap: WrapOption, form: WrapForm): Voxel[] {
   const v = new VoxelSet();
-  const rand = seedRandom(`wrap-${wrap.id}`);
+  const rand = seedRandom(`wrap-${wrap.id}-${form.top}-${form.bottom}`);
   const columns = 48;
+  const tissueTop = form.top + form.tissueLift + Math.floor(rand() * 3) - 1;
 
   // Inner tissue paper, visible above the outer sheet
   for (let j = 0; j < 38; j++) {
     const angle = (j / 38) * Math.PI * 2;
-    const top = 4 + Math.floor(rand() * 4);
-    for (let y = -17; y <= top; y++) {
-      const t = (y + 17) / (top + 17);
-      const radius = 6.5 + t * 1.5 + Math.sin(angle * 5 + t * 2) * 0.35;
+    const top = tissueTop + Math.floor(rand() * 3);
+    for (let y = form.bottom; y <= top; y++) {
+      const t = (y - form.bottom) / (top - form.bottom);
+      const radius =
+        form.topRadius * 0.92 + t * 1.6 + Math.sin(angle * 5 + t * 2) * (0.25 + form.wobble * 0.3);
       const x = Math.cos(angle) * radius;
       const z = Math.sin(angle) * radius;
       const c = t > 0.82 ? wrap.tissue : j % 3 === 0 ? shade(wrap.tissue, -0.09) : wrap.tissue;
@@ -142,14 +277,17 @@ function buildWrapVoxels(wrap: WrapOption): Voxel[] {
   // Outer cone with folded panels and an irregular, handmade edge
   for (let j = 0; j < columns; j++) {
     const angle = (j / columns) * Math.PI * 2;
-    const top = -1 + Math.floor(rand() * 3.8);
-    const bottom = -17;
+    const top = form.top - 1 + Math.floor(rand() * 3.8);
+    const bottom = form.bottom;
     const lit = Math.cos(angle - 0.9) > 0.3;
     for (let y = bottom; y <= top; y++) {
       const t = (y - bottom) / (top - bottom);
       const flare = Math.pow(1 - t, 0.85);
       const radius =
-        7 + flare * 4.2 + Math.sin(angle * 4 + t * 2.4) * 0.55 + Math.sin(angle * 9 + 1.2) * 0.18;
+        form.topRadius +
+        flare * form.flare +
+        Math.sin(angle * 4 + t * 2.4) * form.wobble +
+        Math.sin(angle * 9 + 1.2) * form.wobble * 0.35;
       const x = Math.cos(angle) * radius;
       const z = Math.sin(angle) * radius;
       let c = wrap.base;
@@ -167,7 +305,7 @@ function buildWrapVoxels(wrap: WrapOption): Voxel[] {
     }
     // peeled corner at the top edge
     if (j % 9 === 0) {
-      const radius = 7 + 0.9;
+      const radius = form.topRadius + 0.9;
       v.add(Math.cos(angle) * radius * 1.12, top + 1, Math.sin(angle) * radius * 1.12, wrap.light);
       v.add(Math.cos(angle) * radius * 1.2, top + 2, Math.sin(angle) * radius * 1.2, wrap.light);
     }
@@ -175,12 +313,11 @@ function buildWrapVoxels(wrap: WrapOption): Voxel[] {
   return v.voxels;
 }
 
-function buildRibbonVoxels(ribbon: RibbonOption): Voxel[] {
+function buildRibbonVoxels(ribbon: RibbonOption, form: WrapForm): Voxel[] {
   const v = new VoxelSet();
-  // The paper cone narrows towards the top; the ribbon is tied around the
-  // upper third of it, where the sheet is still wide enough to hold the bow.
-  const bandY = -4;
-  const bandRadius = 9.25;
+  const bandY = form.ribbonY;
+  const bandRadius = form.ribbonRadius;
+  const scale = THREE.MathUtils.clamp(bandRadius / 9.25, 0.66, 1.12);
   for (let row = 0; row < 3; row++) {
     const y = bandY - 1 + row;
     for (let j = 0; j < 52; j++) {
@@ -196,13 +333,13 @@ function buildRibbonVoxels(ribbon: RibbonOption): Voxel[] {
 
   // Bow loops, built as chunky ellipse outlines in the XY plane
   for (let sign = -1; sign <= 1; sign += 2) {
-    const cx = sign * 3.4;
+    const cx = sign * 3.4 * scale;
     const cy = bandY + 1.2;
     for (let i = 0; i < 32; i++) {
       const a = (i / 32) * Math.PI * 2;
-      const x = cx + Math.cos(a) * 3.1;
-      const y = cy + Math.sin(a) * 2.2;
-      const z = 9.75 + Math.abs(Math.cos(a)) * 0.25;
+      const x = cx + Math.cos(a) * 3.1 * scale;
+      const y = cy + Math.sin(a) * 2.2 * scale;
+      const z = form.ribbonZ + Math.abs(Math.cos(a)) * 0.25;
       const c = Math.sin(a) > 0.55 ? ribbon.light : Math.sin(a) > -0.25 ? ribbon.base : ribbon.shade;
       v.add(x, y, z, c, { sx: 1.15, sy: 1.15, sz: 1 });
       if (i % 2 === 0) v.add(x, y, z + 1, shade(c, -0.04), { sx: 1.05, sy: 1.05, sz: 1 });
@@ -211,8 +348,8 @@ function buildRibbonVoxels(ribbon: RibbonOption): Voxel[] {
   // Knot
   for (let x = -2; x <= 2; x++) {
     for (let y = -1; y <= 2; y++) {
-      for (let z = 9.6; z <= 10.6; z++) {
-        v.add(x, y + bandY + 1.2, z, x < 0 ? ribbon.light : ribbon.base);
+      for (let z = Math.round(form.ribbonZ) - 1; z <= Math.round(form.ribbonZ); z++) {
+        v.add(x * scale, y + bandY + 1.2, z, x < 0 ? ribbon.light : ribbon.base);
       }
     }
   }
@@ -220,26 +357,47 @@ function buildRibbonVoxels(ribbon: RibbonOption): Voxel[] {
   // Two wavy tails draped over the flare of the paper cone.
   for (let tail = 0; tail < 2; tail++) {
     const sign = tail === 0 ? -1 : 1;
-    for (let y = -5; y >= -13; y--) {
-      const t = (-5 - y) / 8;
-      const x = sign * (1.8 + t * 2.2) + Math.sin(t * 7) * 0.45;
+    const tailBottom = bandY - 8;
+    for (let y = bandY - 1; y >= tailBottom; y--) {
+      const t = (bandY - 1 - y) / 8;
+      const x = sign * (1.8 + t * 2.2) * scale + Math.sin(t * 7) * 0.45;
       // Follow the cone silhouette so the ribbon lies over the paper.
-      const z = 9.5 + t * 1.15;
-      v.add(x, y, z, Math.sin(t * 8 + tail) > 0 ? ribbon.base : ribbon.light, { sx: 1.5, sy: 1, sz: 0.9 });
-      v.add(x + sign * 0.95, y, z, ribbon.shade, { sx: 0.65, sy: 1, sz: 0.8 });
+      const z = form.ribbonZ - 0.25 + t * 1.15;
+      v.add(x, y, z, Math.sin(t * 8 + tail) > 0 ? ribbon.base : ribbon.light, { sx: 1.5 * scale, sy: 1, sz: 0.9 });
+      v.add(x + sign * 0.95 * scale, y, z, ribbon.shade, { sx: 0.65 * scale, sy: 1, sz: 0.8 });
     }
-    v.add(sign * 4.6, -14, 11.2, ribbon.light, { sx: 1.6, sy: 1, sz: 1 });
+    v.add(sign * 4.6 * scale, tailBottom - 1, form.ribbonZ + 1.45, ribbon.light, {
+      sx: 1.6 * scale,
+      sy: 1,
+      sz: 1,
+    });
   }
 
   // Little hand-written paper tag
-  v.line(4.1, bandY + 1, 9.4, 5.2, -8.5, 10.4, '#d9c9aa', { width: 0.6, depth: 0.6 });
-  for (let x = 5; x <= 8; x++) {
-    for (let y = -12; y <= -8; y++) {
-      v.add(x, y + 0.5, 10.5, x === 8 || y === -12 ? '#d6c4a5' : '#f6ecd8', { sx: 1.2, sy: 1.05, sz: 0.5 });
+  const tagTop = bandY - 4;
+  v.line(
+    4.1 * scale,
+    bandY + 1,
+    form.ribbonZ - 0.35,
+    5.2 * scale,
+    tagTop - 0.5,
+    form.ribbonZ + 0.65,
+    '#d9c9aa',
+    { width: 0.6, depth: 0.6 },
+  );
+  for (let x = Math.round(5 * scale); x <= Math.round(8 * scale); x++) {
+    for (let y = tagTop - 4; y <= tagTop; y++) {
+      v.add(
+        x,
+        y + 0.5,
+        form.ribbonZ + 0.75,
+        x === Math.round(8 * scale) || y === tagTop - 4 ? '#d6c4a5' : '#f6ecd8',
+        { sx: 1.2 * scale, sy: 1.05, sz: 0.5 },
+      );
     }
   }
-  v.add(6.5, -10, 10.9, '#d98aa2', { sx: 1.2, sy: 1.2, sz: 0.4 });
-  v.add(6.5, -10.9, 10.9, '#8a9d74', { sx: 0.8, sy: 0.8, sz: 0.4 });
+  v.add(6.5 * scale, tagTop - 2, form.ribbonZ + 1.15, '#d98aa2', { sx: 1.2 * scale, sy: 1.2, sz: 0.4 });
+  v.add(6.5 * scale, tagTop - 2.9, form.ribbonZ + 1.15, '#8a9d74', { sx: 0.8 * scale, sy: 0.8, sz: 0.4 });
   return v.voxels;
 }
 
@@ -258,6 +416,7 @@ export interface BouquetBuildOptions {
   voxelScale?: number;
   castShadow?: boolean;
   animate?: boolean;
+  arrangement?: ArrangementId;
 }
 
 /**
@@ -271,10 +430,13 @@ export function createBouquet(
   options: BouquetBuildOptions = {},
 ): BouquetHandle {
   const voxelScale = options.voxelScale ?? BOUQUET_VOXEL;
+  const arrangement = options.arrangement ?? DEFAULT_ARRANGEMENT;
+  const form = wrapForm(arrangement);
   const group = new THREE.Group();
   const flowerGroups: THREE.Group[] = [];
-  const placements = computePlacements(flowers);
-  const headScale = THREE.MathUtils.clamp(0.92 - placements.length * 0.008, 0.68, 0.9);
+  const placements = computePlacements(flowers, arrangement);
+  const baseHead = arrangement === 'jardin' ? 0.84 : arrangement === 'vertical' ? 0.9 : arrangement === 'salvaje' ? 0.86 : 0.92;
+  const headScale = THREE.MathUtils.clamp(baseHead - placements.length * 0.007, 0.64, 0.92);
 
   for (const placement of placements) {
     const { item } = placement;
@@ -297,7 +459,7 @@ export function createBouquet(
   }
 
   const foliage = new THREE.Group();
-  const foliageVoxels = buildFoliage(flowers);
+  const foliageVoxels = buildFoliage(flowers, arrangement);
   if (foliageVoxels.length) {
     const foliageMesh = buildVoxelMesh(foliageVoxels, { castShadow: false, roughness: 0.9 });
     foliageMesh.scale.setScalar(voxelScale);
@@ -309,7 +471,7 @@ export function createBouquet(
   const setWrap = (id: string) => {
     wrapGroup.clear();
     const wrap = getWrap(id);
-    const mesh = buildVoxelMesh(buildWrapVoxels(wrap), { castShadow: options.castShadow ?? false, roughness: 0.95 });
+    const mesh = buildVoxelMesh(buildWrapVoxels(wrap, form), { castShadow: options.castShadow ?? false, roughness: 0.95 });
     mesh.scale.setScalar(voxelScale);
     wrapGroup.add(mesh);
   };
@@ -320,7 +482,7 @@ export function createBouquet(
   const setRibbon = (id: string) => {
     ribbonGroup.clear();
     const ribbon = getRibbon(id);
-    const mesh = buildVoxelMesh(buildRibbonVoxels(ribbon), {
+    const mesh = buildVoxelMesh(buildRibbonVoxels(ribbon, form), {
       castShadow: options.castShadow ?? false,
       metalness: ribbon.metallic ? 0.5 : 0.08,
       roughness: ribbon.metallic ? 0.32 : 0.62,

@@ -9,6 +9,18 @@ export type SpeciesId =
   | 'margarita'
   | 'tulipan';
 
+export type ArrangementId = 'clasico' | 'vertical' | 'salvaje' | 'jardin';
+
+export interface BouquetSong {
+  id: string;
+  title: string;
+  artist: string;
+  preview: string;
+  artwork: string;
+  provider?: 'neptune' | 'itunes';
+  streamId?: string;
+}
+
 export interface Dedication {
   to: string;
   message: string;
@@ -25,7 +37,9 @@ export interface BouquetConfig {
   flowers: FlowerItem[];
   wrap: string;
   ribbon: string;
+  arrangement: ArrangementId;
   dedication: Dedication;
+  song?: BouquetSong | null;
 }
 
 export interface BouquetState extends BouquetConfig {}

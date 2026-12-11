@@ -39,6 +39,8 @@ export class DeliveryScene {
   private config: BouquetConfig;
   private options: DeliverySceneOptions;
   private startElapsed = 0;
+  private frameShiftX = 0;
+  private halo: THREE.Sprite;
   private onPointerDown: (event: PointerEvent) => void;
   private onPointerMove: (event: PointerEvent) => void;
   private onPointerUp: (event: PointerEvent) => void;
@@ -68,6 +70,7 @@ export class DeliveryScene {
       voxelScale: 0.0178,
       animate: true,
       castShadow: false,
+      arrangement: config.arrangement,
     });
     this.bouquetGroup.add(this.bouquet.group);
     this.bouquetGroup.position.set(0, -0.22, 0);
@@ -95,6 +98,7 @@ export class DeliveryScene {
     const halo = createHalo();
     halo.position.set(0, -0.15, -1.0);
     this.scene.add(halo);
+    this.halo = halo;
 
     this.onPointerDown = (event) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
@@ -151,10 +155,13 @@ export class DeliveryScene {
 
   private resize(): void {
     resizeRenderer(this.renderer, this.camera, this.container);
+    const wide = this.container.clientWidth >= 961 && this.camera.aspect > 1.05;
     const portrait = this.camera.aspect < 0.85;
-    const z = portrait ? 4.3 : 4.05;
+    const z = wide ? 3.9 : portrait ? 4.3 : 4.05;
+    this.frameShiftX = wide ? -0.85 : 0;
     this.camera.position.set(0, 0.34, z);
     this.camera.lookAt(0, 0.31, 0);
+    this.halo.position.x = this.frameShiftX;
   }
 
   private spawnPetals(): void {
@@ -207,7 +214,7 @@ export class DeliveryScene {
     this.bouquetGroup.rotation.x = 0.02 + this.pitch + Math.sin(elapsed * 0.4) * 0.012 - this.pointerParallax.y * 0.02;
     this.bouquetGroup.rotation.z = -0.018 + Math.sin(elapsed * 0.3) * 0.012;
     this.bouquetGroup.position.y = -0.22 + Math.sin(elapsed * 0.55) * 0.015;
-    this.bouquetGroup.position.x = this.pointerParallax.x * 0.018;
+    this.bouquetGroup.position.x = this.frameShiftX + this.pointerParallax.x * 0.018;
 
     this.bouquet.update(elapsed);
 

@@ -21,7 +21,9 @@ function stateFromConfig(config: BouquetConfig): BouquetState {
     flowers: config.flowers,
     wrap: config.wrap,
     ribbon: config.ribbon,
+    arrangement: config.arrangement,
     dedication: config.dedication,
+    song: config.song ?? null,
   };
 }
 
@@ -154,8 +156,10 @@ export default function App() {
           flowers={bouquet.flowers}
           wrap={bouquet.wrap}
           ribbon={bouquet.ribbon}
+          arrangement={bouquet.arrangement}
           onWrap={(id) => dispatch({ type: 'wrap', id })}
           onRibbon={(id) => dispatch({ type: 'ribbon', id })}
+          onArrangement={(id) => dispatch({ type: 'arrangement', id })}
           onBack={goShop}
           onContinue={goDedication}
         />
@@ -166,8 +170,11 @@ export default function App() {
           flowers={bouquet.flowers}
           wrap={bouquet.wrap}
           ribbon={bouquet.ribbon}
+          arrangement={bouquet.arrangement}
           dedication={bouquet.dedication}
+          song={bouquet.song ?? null}
           onChange={(patch) => dispatch({ type: 'dedication', patch })}
+          onSong={(song) => dispatch({ type: 'song', song })}
           onBack={goBuilder}
           onContinue={goDelivery}
         />

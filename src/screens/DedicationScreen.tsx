@@ -1,16 +1,21 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Brand, StepRail } from '../components/Brand';
 import { FlowerIcon } from '../components/FlowerIcon';
+import { SongPicker } from '../components/SongPicker';
+import { getArrangement } from '../data/arrangements';
 import { getRibbon, getWrap } from '../data/palettes';
-import type { Dedication, FlowerItem } from '../types';
+import type { ArrangementId, BouquetSong, Dedication, FlowerItem } from '../types';
 import { DEDICATION_LIMITS, EMPTY_DEDICATION } from '../types';
 
 interface DedicationScreenProps {
   flowers: FlowerItem[];
   wrap: string;
   ribbon: string;
+  arrangement: ArrangementId;
   dedication: Dedication;
+  song: BouquetSong | null;
   onChange: (patch: Partial<Dedication>) => void;
+  onSong: (song: BouquetSong | null) => void;
   onBack: () => void;
   onContinue: () => void;
 }
@@ -25,8 +30,11 @@ export function DedicationScreen({
   flowers,
   wrap,
   ribbon,
+  arrangement,
   dedication,
+  song,
   onChange,
+  onSong,
   onBack,
   onContinue,
 }: DedicationScreenProps) {
@@ -35,6 +43,7 @@ export function DedicationScreen({
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const selectedWrap = getWrap(wrap);
   const selectedRibbon = getRibbon(ribbon);
+  const selectedArrangement = getArrangement(arrangement);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -73,7 +82,7 @@ export function DedicationScreen({
           <Brand compact />
           <StepRail current={3} />
           <span className="dedication__top-meta">
-            {flowers.length} tallos · {selectedWrap.name}
+            {flowers.length} tallos · {selectedArrangement.short}
           </span>
         </header>
 
@@ -126,7 +135,7 @@ export function DedicationScreen({
                 style={{ backgroundColor: selectedRibbon.base, borderColor: selectedRibbon.shade }}
               />
               <span className="mini-bouquet__caption">
-                {selectedWrap.name} · {selectedRibbon.name}
+                {selectedArrangement.short} · {selectedWrap.name} · {selectedRibbon.name}
               </span>
             </div>
 
@@ -234,6 +243,8 @@ export function DedicationScreen({
                 ))}
               </div>
 
+              <SongPicker song={song} onChange={onSong} />
+
               <button
                 type="button"
                 className="paper-clear"
@@ -246,6 +257,7 @@ export function DedicationScreen({
 
               <footer className="paper-card__foot">
                 <span>{flowers.length} tallos</span>
+                <span>{selectedArrangement.short.toLowerCase()}</span>
                 <span>{selectedWrap.name.toLowerCase()}</span>
                 <span>{selectedRibbon.name.toLowerCase()}</span>
               </footer>

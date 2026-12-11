@@ -1,4 +1,5 @@
 import LZString from 'lz-string';
+import { ARRANGEMENTS } from '../data/arrangements';
 import { FLOWERS, FLOWER_ORDER } from '../data/flowers';
 import { ALL_RIBBONS, ALL_WRAPS, getRibbon, getWrap } from '../data/palettes';
 import {
@@ -6,6 +7,7 @@ import {
   EMPTY_DEDICATION,
   MAX_FLOWERS,
   type BouquetConfig,
+  type BouquetSong,
   type Dedication,
 } from '../types';
 
@@ -18,9 +20,19 @@ interface PackedV1 {
   f: Array<[number, number]>;
   w: number;
   r: number;
+  a?: number;
   to: string;
   m: string;
   fr: string;
+  sg?: {
+    i?: string;
+    t?: string;
+    a?: string;
+    p?: string;
+    g?: string;
+    pr?: string;
+    st?: string;
+  };
 }
 
 function clean(value: string, limit: number): string {
@@ -30,6 +42,41 @@ function clean(value: string, limit: number): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim()
     .slice(0, limit);
+}
+
+function safeHttpsUrl(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!/^https:\/\//i.test(trimmed)) return '';
+  return trimmed.slice(0, 500);
+}
+
+/** Audio previews may live on HTTPS or on the loopback Neptune server. */
+function safePreviewUrl(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (/^https:\/\//i.test(trimmed)) return trimmed.slice(0, 500);
+  if (/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\//i.test(trimmed)) return trimmed.slice(0, 500);
+  return '';
+}
+
+function cleanSong(value: unknown): BouquetSong | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  const preview = safePreviewUrl(raw.p);
+  const streamId = clean(typeof raw.st === 'string' ? raw.st : '', 800);
+  const title = clean(typeof raw.t === 'string' ? raw.t : '', 90);
+  if (!title || (!preview && !streamId)) return null;
+  const provider = raw.pr === 'neptune' || raw.pr === 'itunes' ? raw.pr : undefined;
+  return {
+    id: clean(typeof raw.i === 'string' ? raw.i : '', 800),
+    title,
+    artist: clean(typeof raw.a === 'string' ? raw.a : '', 90),
+    preview,
+    artwork: safeHttpsUrl(raw.g),
+    provider,
+    streamId: streamId || undefined,
+  };
 }
 
 export function cleanDedication(dedication: Dedication): Dedication {
@@ -51,11 +98,37 @@ export function encodeBouquet(config: BouquetConfig): string {
     }),
     w: Math.max(0, ALL_WRAPS.findIndex((wrap) => wrap.id === config.wrap)),
     r: Math.max(0, ALL_RIBBONS.findIndex((ribbon) => ribbon.id === config.ribbon)),
+    a: Math.max(0, ARRANGEMENTS.findIndex((option) => option.id === config.arrangement)),
     ...(() => {
       const dedication = cleanDedication(config.dedication);
       return { to: dedication.to, m: dedication.message, fr: dedication.from };
     })(),
   };
+  const song = config.song
+    ? cleanSong({
+        i: config.song.id,
+        t: config.song.title,
+        a: config.song.artist,
+        p: config.song.preview,
+        g: config.song.artwork,
+        pr: config.song.provider,
+        st: config.song.streamId,
+      })
+    : null;
+  if (song) {
+    packed.sg = {
+      // Neptune uses the same long token as id and stream id; store it once.
+      i: song.streamId && song.id === song.streamId ? '' : song.id,
+      t: song.title,
+      a: song.artist,
+      // Loopback proxy URLs are machine-bound and expire; shared Neptune links
+      // keep only the stream id and resolve a fresh URL on playback.
+      p: song.provider === 'neptune' ? '' : song.preview,
+      g: song.artwork,
+      pr: song.provider,
+      st: song.streamId,
+    };
+  }
   return LZString.compressToEncodedURIComponent(JSON.stringify(packed));
 }
 
@@ -83,6 +156,8 @@ export function decodeBouquet(payload: string): BouquetConfig | null {
     const wrap = ALL_WRAPS[parsed.w ?? 0];
     const ribbon = ALL_RIBBONS[parsed.r ?? 0];
     if (!wrap || !ribbon) return null;
+    const arrangement = ARRANGEMENTS[parsed.a ?? 0] ?? ARRANGEMENTS[0];
+    if (!arrangement) return null;
     const dedication = cleanDedication({
       to: typeof parsed.to === 'string' ? parsed.to : '',
       message: typeof parsed.m === 'string' ? parsed.m : '',
@@ -93,7 +168,9 @@ export function decodeBouquet(payload: string): BouquetConfig | null {
       flowers,
       wrap: wrap.id,
       ribbon: ribbon.id,
+      arrangement: arrangement.id,
       dedication: dedication.to || dedication.message ? dedication : { ...EMPTY_DEDICATION },
+      song: cleanSong(parsed.sg),
     };
   } catch {
     return null;

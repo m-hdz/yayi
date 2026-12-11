@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLOWERS, SHOP_DISPLAYS, colorName } from '../data/flowers';
 import { buildVoxelMesh, VoxelSet } from '../models/voxel';
-import { PistachoCat } from '../models/cat';
+import { GranolaDog } from '../models/dog';
 import { createFlowerGroup } from '../models/flowers';
 import {
   createContactShadow,
@@ -26,8 +26,8 @@ import {
 
 export interface ShopSceneCallbacks {
   onPickFlower: (species: SpeciesId, colorId: string) => boolean;
-  onCatInteract: () => void;
-  onNearCat: (near: boolean) => void;
+  onDogInteract: () => void;
+  onNearDog: (near: boolean) => void;
   onReady?: () => void;
 }
 
@@ -41,12 +41,12 @@ interface FlowerPickTarget {
   baseRotZ: number;
 }
 
-interface CatPickTarget {
-  kind: 'cat';
+interface DogPickTarget {
+  kind: 'dog';
   localPoint: THREE.Vector3;
 }
 
-type PickTarget = FlowerPickTarget | CatPickTarget;
+type PickTarget = FlowerPickTarget | DogPickTarget;
 
 interface Pulse {
   target: FlowerPickTarget;
@@ -90,15 +90,15 @@ export class ShopScene {
   private pointer = new THREE.Vector2();
   private pointerInside = false;
   private hoverKey = '';
-  private nearCat = false;
-  private cat!: PistachoCat;
+  private nearDog = false;
+  private dog!: GranolaDog;
   private pickTargets: PickTarget[] = [];
   private pulses: Pulse[] = [];
   private bursts: Burst[] = [];
   private petalTexture: THREE.Texture;
   private lights: Array<{ light: THREE.PointLight; base: number; phase: number }> = [];
   private lanterns: Array<{ mesh: THREE.Object3D; baseY: number; phase: number }> = [];
-  private catCircle = { x: 0.55, z: 2.9, r: 0.62 };
+  private dogCircle = { x: 0.55, z: 2.9, r: 0.62 };
 
   private onKeyDown: (event: KeyboardEvent) => void;
   private onKeyUp: (event: KeyboardEvent) => void;
@@ -123,7 +123,7 @@ export class ShopScene {
     this.buildRoom();
     this.buildLights();
     this.buildDisplays();
-    this.buildCat();
+    this.buildDog();
     this.buildHangingGarden();
     this.buildCounter();
     this.buildFairyLights();
@@ -139,7 +139,7 @@ export class ShopScene {
       const code = event.code;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) event.preventDefault();
       this.keys.add(code);
-      if (code === 'KeyE' && this.nearCat) this.callbacks.onCatInteract();
+      if (code === 'KeyE' && this.nearDog) this.callbacks.onDogInteract();
     };
     this.onKeyUp = (event) => this.keys.delete(event.code);
     this.onWheel = (event) => {
@@ -494,7 +494,7 @@ export class ShopScene {
     }
   }
 
-  private buildCat(): void {
+  private buildDog(): void {
     const rug = new THREE.Mesh(
       new THREE.PlaneGeometry(2.1, 1.7),
       new THREE.MeshStandardMaterial({ map: makeRugTexture(), roughness: 0.98 }),
@@ -504,18 +504,18 @@ export class ShopScene {
     rug.position.set(0.5, 0.013, 2.9);
     this.scene.add(rug);
 
-    this.cat = new PistachoCat();
-    this.cat.group.position.set(this.catCircle.x, 0.015, this.catCircle.z);
-    this.cat.group.rotation.y = 0.1;
-    this.scene.add(this.cat.group);
+    this.dog = new GranolaDog();
+    this.dog.group.position.set(this.dogCircle.x, 0.015, this.dogCircle.z);
+    this.dog.group.rotation.y = 0.1;
+    this.scene.add(this.dog.group);
 
     const shadow = createContactShadow(1.0, 0.9);
-    shadow.position.set(this.catCircle.x, 0.018, this.catCircle.z);
+    shadow.position.set(this.dogCircle.x, 0.018, this.dogCircle.z);
     this.scene.add(shadow);
 
-    this.pickTargets.push({ kind: 'cat', localPoint: new THREE.Vector3(0, 15, 2) });
+    this.pickTargets.push({ kind: 'dog', localPoint: new THREE.Vector3(0, 17, 2) });
 
-    const sign = createSign('Pistacho', { width: 0.72, height: 0.28, accent: '#e39a62' });
+    const sign = createSign('Granola', { width: 0.72, height: 0.28, accent: '#c98a4b' });
     sign.position.set(1.65, 1.85, 3.45);
     sign.rotation.y = -0.28;
     sign.rotation.z = -0.05;
@@ -527,7 +527,7 @@ export class ShopScene {
     cord.position.set(1.65, 2.6, 3.45);
     this.scene.add(cord);
 
-    // Tiny bowl of water beside the rug
+    // Tiny bowl of water and a biscuit beside the rug
     const bowl = new THREE.Mesh(
       new THREE.CylinderGeometry(0.13, 0.09, 0.07, 8),
       new THREE.MeshStandardMaterial({ color: '#d4c7ae', roughness: 0.8 }),
@@ -541,6 +541,14 @@ export class ShopScene {
     water.rotation.x = -Math.PI / 2;
     water.position.set(1.42, 0.08, 2.25);
     this.scene.add(water);
+
+    const biscuit = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.02, 0.06),
+      new THREE.MeshStandardMaterial({ color: '#d9a25a', roughness: 0.85 }),
+    );
+    biscuit.position.set(1.16, 0.03, 2.38);
+    biscuit.rotation.y = 0.4;
+    this.scene.add(biscuit);
   }
 
   private buildHangingGarden(): void {
@@ -762,7 +770,7 @@ export class ShopScene {
       if (target.kind === 'flower') {
         world = target.group.localToWorld(target.localHead.clone());
       } else {
-        world = this.cat.group.localToWorld(target.localPoint.clone());
+        world = this.dog.group.localToWorld(target.localPoint.clone());
       }
       const view = world.clone().project(this.camera);
       if (view.z > 1) continue;
@@ -771,7 +779,7 @@ export class ShopScene {
         (-view.y * 0.5 + 0.5) * this.container.clientHeight,
       );
       const distance = screen.distanceTo(pointer);
-      const radius = target.kind === 'cat' ? minPixels + 26 : minPixels + 8;
+      const radius = target.kind === 'dog' ? minPixels + 26 : minPixels + 8;
       if (distance < radius) {
         const score = distance / radius;
         if (!best || score < best.score) best = { target, screen, score };
@@ -795,9 +803,9 @@ export class ShopScene {
     const title = this.tooltip.querySelector('.scene-hover__title') as HTMLElement;
     const sub = this.tooltip.querySelector('.scene-hover__sub') as HTMLElement;
     let key: string;
-    if (found.target.kind === 'cat') {
-      key = 'cat';
-      title.textContent = 'Pistacho';
+    if (found.target.kind === 'dog') {
+      key = 'dog';
+      title.textContent = 'Granola';
       sub.textContent = 'Hablar · acariciar';
     } else {
       key = `${found.target.species}-${found.target.colorId}`;
@@ -820,8 +828,8 @@ export class ShopScene {
   private pickAtPointer(): void {
     const found = this.findTarget(this.pointer);
     if (!found) return;
-    if (found.target.kind === 'cat') {
-      this.callbacks.onCatInteract();
+    if (found.target.kind === 'dog') {
+      this.callbacks.onDogInteract();
       return;
     }
     const target = found.target;
@@ -887,16 +895,16 @@ export class ShopScene {
     this.joystick.set(clamp(x, -1, 1), clamp(y, -1, 1));
   }
 
-  petCat(): void {
-    this.cat.pet();
+  petDog(): void {
+    this.dog.pet();
   }
 
-  rewardCat(): void {
-    this.cat.rewardChuru();
+  rewardDog(): void {
+    this.dog.rewardTreat();
   }
 
-  grumbleCat(): void {
-    this.cat.grumble();
+  grumbleDog(): void {
+    this.dog.grumble();
   }
 
   // ------------------------------------------------------------------- LOOP
@@ -938,25 +946,25 @@ export class ShopScene {
     }
 
     const nextX = clamp(this.camera.position.x + dx, -1.35, 1.35);
-    if (!this.collidesWithCat(nextX, this.camera.position.z)) this.camera.position.x = nextX;
+    if (!this.collidesWithDog(nextX, this.camera.position.z)) this.camera.position.x = nextX;
     const nextZ = clamp(this.camera.position.z + dz, -9.1, 9.55);
-    if (!this.collidesWithCat(this.camera.position.x, nextZ)) this.camera.position.z = nextZ;
+    if (!this.collidesWithDog(this.camera.position.x, nextZ)) this.camera.position.z = nextZ;
 
     const moving = this.velocity.length() > 0.08;
     if (moving) this.walkPhase += dt * (5.2 + this.velocity.length() * 1.2);
     const bob = moving ? Math.sin(this.walkPhase) * 0.017 : Math.sin(this.clock.elapsedTime * 1.4) * 0.006;
     this.camera.position.y = this.baseHeight + bob;
 
-    const distanceToCat = Math.hypot(this.camera.position.x - this.catCircle.x, this.camera.position.z - this.catCircle.z);
-    const near = distanceToCat < 3.2;
-    if (near !== this.nearCat) {
-      this.nearCat = near;
-      this.callbacks.onNearCat(near);
+    const distanceToDog = Math.hypot(this.camera.position.x - this.dogCircle.x, this.camera.position.z - this.dogCircle.z);
+    const near = distanceToDog < 3.2;
+    if (near !== this.nearDog) {
+      this.nearDog = near;
+      this.callbacks.onNearDog(near);
     }
   }
 
-  private collidesWithCat(x: number, z: number): boolean {
-    return Math.hypot(x - this.catCircle.x, z - this.catCircle.z) < this.catCircle.r;
+  private collidesWithDog(x: number, z: number): boolean {
+    return Math.hypot(x - this.dogCircle.x, z - this.dogCircle.z) < this.dogCircle.r;
   }
 
   private animate = (): void => {
@@ -968,8 +976,8 @@ export class ShopScene {
     this.updateMovement(dt);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
 
-    this.cat.setLookTarget(this.camera.position);
-    this.cat.update(dt, elapsed);
+    this.dog.setLookTarget(this.camera.position);
+    this.dog.update(dt, elapsed);
 
     for (const entry of this.lights) {
       entry.light.intensity = entry.base * (0.94 + Math.sin(elapsed * 1.1 + entry.phase) * 0.04 + Math.sin(elapsed * 3.7 + entry.phase * 2) * 0.015);

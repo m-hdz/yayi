@@ -230,63 +230,77 @@ export function flowerIconDataUrl(species: SpeciesId, colorId: string): string {
   return data;
 }
 
-let catIconCache: string | null = null;
+let granolaIconCache: string | null = null;
 
-/** A grumpy little Pistacho portrait for dialogue windows. */
-export function catIconDataUrl(): string {
-  if (catIconCache) return catIconCache;
+/** Granola: a caramel chihuahua with enormous ears and a very polite face. */
+export function granolaIconDataUrl(): string {
+  if (granolaIconCache) return granolaIconCache;
   const g = makeGrid();
-  const orange = '#e08a3f';
-  const dark = '#b96b2f';
-  const cream = '#f6ead6';
-  // Head silhouette
-  fillCircle(g, 8, 8.5, 5.6, orange);
-  fillCircle(g, 8, 8.8, 4.6, orange);
-  // Ears
-  for (const side of [-1, 1]) {
-    for (let row = 0; row < 4; row++) {
-      for (let i = -row; i <= row; i++) {
-        set(g, 8 + side * (4 + i * 0.4), 3 - row + Math.abs(i) * 0.2, orange);
-      }
-    }
-    set(g, 8 + side * 4, 4, orange);
-    set(g, 8 + side * 5, 3, dark);
-    set(g, 8 + side * 4, 5, '#e7a192');
+  const tan = '#c98a4b';
+  const light = '#e0a866';
+  const dark = '#9c6432';
+  const cream = '#f8f0e2';
+  const pink = '#e7a8a0';
+  // Oversized triangular chihuahua ears, one explicit pixel row at a time.
+  const leftEar: Array<[number, number, string]> = [
+    [2, 1, dark],
+    [2, 2, dark],
+    [3, 2, tan],
+    [2, 3, dark],
+    [3, 3, pink],
+    [4, 3, tan],
+    [3, 4, dark],
+    [4, 4, pink],
+    [5, 4, tan],
+    [3, 5, tan],
+    [4, 5, pink],
+    [5, 5, pink],
+    [6, 5, tan],
+  ];
+  for (const [x, y, color] of leftEar) {
+    set(g, x, y, color);
+    set(g, 15 - x, y, color);
   }
-  // White muzzle
-  fillCircle(g, 8, 11.2, 2.6, cream);
-  set(g, 8, 10, '#d68e92');
-  set(g, 8, 11, dark);
-  set(g, 7, 12, dark);
-  set(g, 9, 12, dark);
-  // Eyes
-  set(g, 5, 8, '#86b94f');
-  set(g, 6, 8, '#86b94f');
-  set(g, 5, 9, '#2f3d22');
-  set(g, 10, 8, '#86b94f');
-  set(g, 11, 8, '#86b94f');
-  set(g, 11, 9, '#2f3d22');
-  set(g, 4, 7, dark);
-  set(g, 5, 7, dark);
-  set(g, 7, 6, dark);
-  set(g, 10, 8, '#c6e29c');
-  // Grumpy brows
-  set(g, 4, 6, dark);
-  set(g, 5, 6, dark);
-  set(g, 6, 7, dark);
-  set(g, 11, 6, dark);
-  set(g, 10, 6, dark);
-  set(g, 12, 7, dark);
-  // Cheeks
+  // Head silhouette
+  fillCircle(g, 7.5, 9, 4.8, tan);
+  fillCircle(g, 7.5, 9.2, 4.2, tan);
+  // Cream blaze running from the forehead down to the muzzle.
+  for (let y = 4; y <= 9; y++) {
+    set(g, 7, y, cream);
+    set(g, 8, y, cream);
+  }
+  // Muzzle and chin
+  const muzzle: Array<[number, number, string]> = [
+    [6, 10, cream], [7, 10, cream], [8, 10, cream], [9, 10, cream],
+    [5, 11, cream], [6, 11, cream], [7, 11, cream], [8, 11, cream], [9, 11, cream], [10, 11, cream],
+    [5, 12, cream], [6, 12, cream], [7, 12, cream], [8, 12, cream], [9, 12, cream], [10, 12, cream],
+    [6, 13, '#efe3d0'], [7, 13, '#efe3d0'], [8, 13, '#efe3d0'], [9, 13, '#efe3d0'],
+  ];
+  for (const [x, y, color] of muzzle) set(g, x, y, color);
+  // Big glossy eyes and soft brows.
+  for (const [x, y] of [[5, 8], [6, 8], [5, 9], [6, 9], [9, 8], [10, 8], [9, 9], [10, 9]] as const) {
+    set(g, x, y, '#241713');
+  }
+  set(g, 6, 8, '#fff8e8');
+  set(g, 10, 8, '#fff8e8');
+  set(g, 5, 7, light);
+  set(g, 10, 7, light);
+  // Nose, mouth and tongue
+  set(g, 7, 10, '#3b2a22');
+  set(g, 8, 10, '#3b2a22');
+  set(g, 7, 11, '#6f4a3c');
+  set(g, 8, 11, '#6f4a3c');
+  set(g, 7, 12, pink);
+  set(g, 8, 12, pink);
+  // Cheeks and collar with a brass tag
   set(g, 4, 11, '#f0b9aa');
-  set(g, 12, 11, '#f0b9aa');
-  // Whiskers
-  set(g, 2, 11, cream);
-  set(g, 3, 11, cream);
-  set(g, 13, 11, cream);
-  set(g, 14, 11, cream);
-  catIconCache = toDataUrl(g);
-  return catIconCache;
+  set(g, 11, 11, '#f0b9aa');
+  for (let x = 4; x <= 11; x++) set(g, x, 14, x % 3 === 0 ? '#a3634a' : '#6d3f33');
+  set(g, 7, 14, '#e8c477');
+  set(g, 8, 14, '#e8c477');
+  for (let x = 5; x <= 10; x++) set(g, x, 15, x === 5 || x === 10 ? '#e5d5bd' : cream);
+  granolaIconCache = toDataUrl(g);
+  return granolaIconCache;
 }
 
 /** Tiny pixel bouquet used as the favicon / loading mark. */

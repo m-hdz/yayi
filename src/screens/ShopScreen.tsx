@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BasketDrawer } from '../components/BasketDrawer';
 import { Brand } from '../components/Brand';
-import { CatDialogue } from '../components/CatDialogue';
+import { GranolaDialogue } from '../components/GranolaDialogue';
 import { Joystick } from '../components/Joystick';
 import { SceneError, StageLoader } from '../components/SceneStage';
 import { FlowerIcon } from '../components/FlowerIcon';
@@ -10,7 +10,7 @@ import { FLOWERS, colorName } from '../data/flowers';
 import { useDelayedReady } from '../hooks/useDelayedReady';
 import { ShopScene } from '../scenes/ShopScene';
 import type { FlowerItem, SpeciesId } from '../types';
-import { catIconDataUrl } from '../utils/flowerIcons';
+import { granolaIconDataUrl } from '../utils/flowerIcons';
 
 interface ShopScreenProps {
   flowers: FlowerItem[];
@@ -37,8 +37,8 @@ export function ShopScreen({
   const [ready, markReady] = useDelayedReady(380);
   const [error, setError] = useState<string | null>(null);
   const [basketOpen, setBasketOpen] = useState(false);
-  const [catOpen, setCatOpen] = useState(false);
-  const [nearCat, setNearCat] = useState(false);
+  const [dogOpen, setDogOpen] = useState(false);
+  const [nearDog, setNearDog] = useState(false);
   const [isTouch, setIsTouch] = useState(false);
 
   useEffect(() => {
@@ -66,8 +66,8 @@ export function ShopScreen({
           }
           return added;
         },
-        onCatInteract: () => setCatOpen(true),
-        onNearCat: setNearCat,
+        onDogInteract: () => setDogOpen(true),
+        onNearDog: setNearDog,
         onReady: markReady,
       });
       sceneRef.current = scene;
@@ -85,8 +85,8 @@ export function ShopScreen({
   }, [markReady]);
 
   useEffect(() => {
-    sceneRef.current?.setPaused(basketOpen || catOpen);
-  }, [basketOpen, catOpen]);
+    sceneRef.current?.setPaused(basketOpen || dogOpen);
+  }, [basketOpen, dogOpen]);
 
   useEffect(() => {
     const query = window.matchMedia('(pointer: coarse)');
@@ -109,13 +109,13 @@ export function ShopScreen({
   };
 
   const pet = () => {
-    sceneRef.current?.petCat();
-    notify('Pistacho ronronea. Mucho.', 'success');
+    sceneRef.current?.petDog();
+    notify('Granola mueve la cola sin parar. Mucho.', 'success');
   };
 
-  const churu = () => {
-    sceneRef.current?.rewardCat();
-    notify('Churu entregado. Pistacho mueve la cola de felicidad.', 'success');
+  const treat = () => {
+    sceneRef.current?.rewardDog();
+    notify('Galleta entregada. Granola da un saltito de felicidad.', 'success');
   };
 
   return (
@@ -156,11 +156,11 @@ export function ShopScreen({
         </div>
       </div>
 
-      {nearCat ? (
-        <button className="shop__cat-hint" onClick={() => setCatOpen(true)}>
-          <img src={catIconDataUrl()} alt="" width={30} height={30} />
+      {nearDog ? (
+        <button className="shop__cat-hint" onClick={() => setDogOpen(true)}>
+          <img src={granolaIconDataUrl()} alt="" width={30} height={30} />
           <span>
-            <strong>Pistacho</strong> quiere hablar contigo
+            <strong>Granola</strong> quiere hablar contigo
           </span>
           <span className="shop__key">E</span>
         </button>
@@ -229,13 +229,13 @@ export function ShopScreen({
         onBuild={handleBuild}
       />
 
-      <CatDialogue
-        open={catOpen}
+      <GranolaDialogue
+        open={dogOpen}
         flowerCount={count}
-        onClose={() => setCatOpen(false)}
+        onClose={() => setDogOpen(false)}
         onPet={pet}
-        onChuru={churu}
-        onGrumble={() => sceneRef.current?.grumbleCat()}
+        onTreat={treat}
+        onGrumble={() => sceneRef.current?.grumbleDog()}
       />
 
       {error && <SceneError message={error} />}

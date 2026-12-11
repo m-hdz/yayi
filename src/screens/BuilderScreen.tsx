@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Brand, StepRail } from '../components/Brand';
 import { SceneError, StageLoader } from '../components/SceneStage';
+import { ARRANGEMENTS, getArrangement } from '../data/arrangements';
 import {
   ALL_RIBBONS,
   ALL_WRAPS,
@@ -13,25 +14,46 @@ import {
 } from '../data/palettes';
 import { useDelayedReady } from '../hooks/useDelayedReady';
 import { BouquetScene } from '../scenes/BouquetScene';
-import type { FlowerItem } from '../types';
+import type { ArrangementId, FlowerItem } from '../types';
 import { EMPTY_DEDICATION } from '../types';
 
 interface BuilderScreenProps {
   flowers: FlowerItem[];
   wrap: string;
   ribbon: string;
+  arrangement: ArrangementId;
   onWrap: (id: string) => void;
   onRibbon: (id: string) => void;
+  onArrangement: (id: ArrangementId) => void;
   onBack: () => void;
   onContinue: () => void;
+}
+
+function ArrangementGlyph({ id }: { id: ArrangementId }) {
+  const blooms: Record<ArrangementId, Array<[number, number, number]>> = {
+    clasico: [[12, 6, 3], [8, 10, 3.2], [16, 10, 3.2], [10, 14, 2.6], [14, 14, 2.6]],
+    vertical: [[12, 4, 2.6], [9, 9, 2.8], [15, 11, 2.4], [10, 15, 2.8], [13, 17, 2.2]],
+    salvaje: [[7, 6, 2.6], [15, 5, 2.4], [10, 11, 3], [18, 12, 2.2], [6, 15, 2.4], [14, 16, 2.8]],
+    jardin: [[5, 12, 2.4], [9, 8, 2.6], [13, 9, 3], [18, 12, 2.4], [15, 15, 2.2], [8, 15, 2.8]],
+  };
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {blooms[id].map(([cx, cy, r], index) => (
+        <circle key={index} cx={cx} cy={cy} r={r} fill="currentColor" opacity={0.92} />
+      ))}
+      <path d="M12 16v6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
+    </svg>
+  );
 }
 
 export function BuilderScreen({
   flowers,
   wrap,
   ribbon,
+  arrangement,
   onWrap,
   onRibbon,
+  onArrangement,
   onBack,
   onContinue,
 }: BuilderScreenProps) {
@@ -39,6 +61,7 @@ export function BuilderScreen({
   const sceneRef = useRef<BouquetScene | null>(null);
   const initialWrap = useRef(wrap);
   const initialRibbon = useRef(ribbon);
+  const initialArrangement = useRef(arrangement);
   const [ready, markReady] = useDelayedReady(360);
   const [error, setError] = useState<string | null>(null);
   const [moreColors, setMoreColors] = useState(false);
@@ -50,7 +73,7 @@ export function BuilderScreen({
     try {
       scene = new BouquetScene(
         host,
-        { flowers, wrap, ribbon, dedication: { ...EMPTY_DEDICATION } },
+        { flowers, wrap, ribbon, arrangement, dedication: { ...EMPTY_DEDICATION } },
         { onReady: markReady },
       );
       sceneRef.current = scene;
@@ -81,6 +104,12 @@ export function BuilderScreen({
     sceneRef.current?.setRibbon(ribbon);
   }, [ribbon]);
 
+  useEffect(() => {
+    if (arrangement === initialArrangement.current) return;
+    initialArrangement.current = arrangement;
+    sceneRef.current?.setArrangement(arrangement);
+  }, [arrangement]);
+
   const wrapOptions: WrapOption[] = moreColors ? ALL_WRAPS : WRAPS;
   const ribbonOptions: RibbonOption[] = moreColors ? ALL_RIBBONS : RIBBONS;
   const visibleWraps = wrapOptions.some((option) => option.id === wrap)
@@ -92,12 +121,30 @@ export function BuilderScreen({
   const varieties = new Set(flowers.map((flower) => flower.species)).size;
   const selectedWrap = getWrap(wrap);
   const selectedRibbon = getRibbon(ribbon);
+  const selectedArrangement = getArrangement(arrangement);
 
   return (
     <div className="screen screen--builder">
       <div ref={hostRef} className="builder__scene" />
       <div className="builder__vignette" aria-hidden="true" />
       <div className="builder__grain" aria-hidden="true" />
+
+      <div className="shape-picker" aria-label="Elegir la forma del ramo">
+        <span className="shape-picker__label">La forma</span>
+        {ARRANGEMENTS.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            className={`shape-option ${option.id === arrangement ? 'is-selected' : ''}`}
+            onClick={() => onArrangement(option.id)}
+            aria-pressed={option.id === arrangement}
+            title={`${option.name}: ${option.note}`}
+          >
+            <ArrangementGlyph id={option.id} />
+            <span>{option.short}</span>
+          </button>
+        ))}
+      </div>
 
       <header className="builder__top">
         <Brand compact />
@@ -195,7 +242,7 @@ export function BuilderScreen({
               ? 'Tu ramo espera flores'
               : `${flowers.length} tallos, ${varieties} ${varieties === 1 ? 'variedad' : 'variedades'}`}
           </span>
-          <small>La composición sigue tus flores</small>
+          <small>{selectedArrangement.name} · la composición sigue tus flores</small>
         </div>
 
         <button
